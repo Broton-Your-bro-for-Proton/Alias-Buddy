@@ -63,10 +63,13 @@ function passes(tb) {
       spawnSync(process.execPath, args, { cwd: root, stdio: "inherit", env: { ...process.env, ...env } }).status == 0;
     const binary = path.join(".cache", "thunderbird", tb, "core", "thunderbird.exe");
     console.log(`e2e against Thunderbird ${tb}`);
+    // A failed download is no reason to lower the cap: fail the run instead.
+    if (!run(["scripts/fetch-thunderbird.mjs", tb])) {
+      throw new Error(`Could not download Thunderbird ${tb}`);
+    }
     results.set(
       tb,
-      run(["scripts/fetch-thunderbird.mjs", tb]) &&
-        run(["test/e2e/run.mjs", binary]) &&
+      run(["test/e2e/run.mjs", binary]) &&
         run(["test/e2e/run.mjs", binary], { E2E_ATN: "1" })
     );
   }

@@ -23,7 +23,7 @@ jobs:
   candidate:
     if: vars.UPDATE_AGENT != 'false' && github.ref == 'refs/heads/main'
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 120 # up to four Thunderbird versions, each with both builds
     permissions:
       contents: write # required to push the candidate branch
       pull-requests: write # required to open the candidate PR, never to merge it
@@ -99,7 +99,9 @@ jobs:
         if: steps.plan.outputs.version != '' && steps.open.outputs.exists != 'true'
         with:
           name: xpi
-          path: dist/aliasbuddy-${{ steps.plan.outputs.version }}.xpi
+          path: |
+            dist/aliasbuddy-${{ steps.plan.outputs.version }}.xpi
+            dist/aliasbuddy-${{ steps.plan.outputs.version }}-atn.xpi
           if-no-files-found: error
       - name: Open the candidate PR
         if: steps.plan.outputs.version != '' && steps.open.outputs.exists != 'true'

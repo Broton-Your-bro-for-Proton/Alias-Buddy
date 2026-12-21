@@ -104,9 +104,11 @@ jobs:
           version="$(git show origin/main:src/manifest.json | jq -r .version)"
           gh run download "$RUN_ID" --name xpi --dir dist
           test -f "dist/aliasbuddy-${version}.xpi"
+          test -f "dist/aliasbuddy-${version}-atn.xpi"
           if gh release view "v${version}" > /dev/null 2>&1; then
             echo "v${version} is already published"
           else
-            gh release create "v${version}" "dist/aliasbuddy-${version}.xpi" \
+            # The -atn build is the tested file for the addons.thunderbird.net upload.
+            gh release create "v${version}" "dist/aliasbuddy-${version}.xpi" "dist/aliasbuddy-${version}-atn.xpi" \
               --target "$(git rev-parse origin/main)" --title "v${version}" --generate-notes --latest
           fi
