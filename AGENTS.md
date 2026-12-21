@@ -43,12 +43,16 @@ The fake SimpleLogin API in `test/e2e/run.mjs` follows the real one in `docs/api
 
 | Upstream | Kind | Intake | Release |
 |---|---|---|---|
-| Thunderbird (product-details.mozilla.org) | Dependency (host application) | `.github/workflows/thunderbird-update.yml`, daily on Windows, candidate PR from `automation/release-<version>` to `main` when a Thunderbird release or beta is above `strict_max_version` or `src/` differs from the latest release | Automatic through `.github/workflows/release.yml` |
+| Thunderbird (product-details.mozilla.org) | Dependency (host application) | `.github/workflows/thunderbird-update.yml`, daily on Windows, candidate PR from `automation/release-<version>-<commit>` to `main` when a Thunderbird release or beta is above `strict_max_version` or `src/` differs from the latest release | Automatic through `.github/workflows/release.yml` |
 
-- No gap for users: the cap follows the Thunderbird beta, which comes about
-  four weeks before its release, so a version is supported before it ships.
-  The cap stays: a Thunderbird whose internals broke the add-on disables it
-  instead of letting a message leave with the real address.
+- No gap for users: a candidate raises the cap to the highest major whose
+  e2e suite passes, the beta's first. The beta comes about four weeks before
+  its release, so a version is usually supported before it ships. A major
+  whose beta or release fails stays above the cap, which disables the add-on
+  there instead of letting a message leave with the real address, and a
+  lowered cap stays lowered. Once a major is supported, the daily CI run on
+  its later betas and its release is the guard: a failure there reaches the
+  agent run.
 - Protected features: everything the guard and the alias flow do is proven
   by `test/e2e/run.mjs`, run on the exact candidate against the current ESR,
   the newest release and the beta the cap covers, plus the
