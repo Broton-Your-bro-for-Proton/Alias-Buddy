@@ -710,7 +710,7 @@ async function screenshot(client, name, { compose = false } = {}) {
 
 const tb = spawn(binary, ["-profile", profile, "-no-remote", "-marionette", "-remote-allow-system-access"], {
   stdio: "ignore",
-  env: { ...process.env, MOZ_CRASHREPORTER_DISABLE: "1" },
+  env: { ...process.env, MOZ_CRASHREPORTER_DISABLE: "1", MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: "1" },
 });
 let client;
 try {
