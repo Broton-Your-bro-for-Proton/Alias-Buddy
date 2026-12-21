@@ -1,0 +1,18 @@
+{
+  "addons": {
+    "aliasbuddy@hypercrisis": {
+      "updates": [
+        {
+          "version": "0.7.2",
+          "update_link": "https://github.com/Broton-Your-bro-for-Proton/Alias-Buddy/releases/download/v0.7.2/aliasbuddy-0.7.2.xpi",
+          "applications": {
+            "gecko": {
+              "strict_min_version": "153.0",
+              "strict_max_version": "163.*"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -4,7 +4,7 @@
 
 **Send as a SimpleLogin alias from Thunderbird without revealing your real address.**
 
-![Thunderbird](https://img.shields.io/badge/Thunderbird-153%20to%20153-0A84FF)
+![Thunderbird](https://img.shields.io/badge/Thunderbird-153%20to%20163-0A84FF)
 ![Status](https://img.shields.io/badge/Status-stable-brightgreen)
 ![License](https://img.shields.io/badge/License-AGPL--3.0-blue)
 
@@ -12,7 +12,7 @@ A Thunderbird add-on that lets you send as a [SimpleLogin](https://simplelogin.i
 
 Not affiliated with or endorsed by Proton AG or SimpleLogin.
 
-Built and tested against Thunderbird 153.9.0 ESR and 153.9.0.
+Built and tested against Thunderbird 153.9.0 ESR, 162.0 and 163.0b4.
 
 ## 📦 Setup
 
