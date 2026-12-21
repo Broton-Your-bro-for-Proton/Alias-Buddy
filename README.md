@@ -4,7 +4,7 @@
 
 **Send as a SimpleLogin alias from Thunderbird without revealing your real address.**
 
-![Thunderbird](https://img.shields.io/badge/Thunderbird-153%20ESR-0A84FF)
+![Thunderbird](https://img.shields.io/badge/Thunderbird-153%20to%20153-0A84FF)
 ![Status](https://img.shields.io/badge/Status-stable-brightgreen)
 ![License](https://img.shields.io/badge/License-AGPL--3.0-blue)
 
@@ -12,11 +12,13 @@ A Thunderbird add-on that lets you send as a [SimpleLogin](https://simplelogin.i
 
 Not affiliated with or endorsed by Proton AG or SimpleLogin.
 
+Built and tested against Thunderbird 153.9.0 ESR and 153.9.0.
+
 ## 📦 Setup
 
 There are two builds:
 
-- **Full** (GitHub releases): everything below.
+- **Full** (GitHub releases): everything below. Versions after 0.7.1 update through Thunderbird's normal add-on update check. 0.7.1 and earlier cannot: install the full build once more from the [latest release](https://github.com/Broton-Your-bro-for-Proton/Alias-Buddy/releases/latest).
 - **addons.thunderbird.net**: without the Experiment API, which the store does not accept. It does not check calendar emails, and an identity it creates while a message is open can only be chosen after saving the message as a draft and opening it again.
 
 1. Create an API key in the SimpleLogin dashboard under API Keys.

@@ -1,0 +1,138 @@
+name: thunderbird-update
+
+# Daily: builds a release candidate when a Thunderbird release or beta is
+# above strict_max_version or when src/ on main differs from the latest
+# release. Raises the cap to the highest major whose e2e suite passes (the
+# beta's first, so a version is supported before it ships; see
+# scripts/thunderbird-candidate.mjs) and opens a candidate PR with the tested
+# XPI as an artifact of this run. It never publishes; release.yml does.
+# Pause with UPDATE_AGENT=false.
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: thunderbird-update
+  cancel-in-progress: false
+
+jobs:
+  candidate:
+    if: vars.UPDATE_AGENT != 'false' && github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 120 # up to four Thunderbird versions, each with both builds
+    permissions:
+      contents: write # required to push the candidate branch
+      pull-requests: write # required to open the candidate PR, never to merge it
+      actions: write # required to start CI on the candidate PR
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # release tags, to compare src/ with the latest release
+      - id: released
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$(gh release view --json tagName --jq .tagName)"
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+          if [[ "$(git rev-parse "${tag}:src")" == "$(git rev-parse HEAD:src)" ]]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - id: plan
+        env:
+          RELEASED: ${{ steps.released.outputs.version }}
+          CHANGED: ${{ steps.released.outputs.changed }}
+        run: node scripts/thunderbird-candidate.mjs version
+      - id: open
+        if: steps.plan.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          set -euo pipefail
+          # Named after main's commit, so a candidate main moved past is
+          # replaced instead of kept.
+          branch="automation/release-${VERSION}-${GITHUB_SHA::7}"
+          echo "branch=${branch}" >> "$GITHUB_OUTPUT"
+          # Repeated runs converge on one candidate: the open PR from branch,
+          # opened by the workflow token from this repository (a fork can
+          # name its branch the same). Other candidate branches are leftovers
+          # of an older candidate or of a run that stopped before opening its
+          # PR. They are removed and the candidate is built again, so a run
+          # that cannot open the PR fails every day instead of turning green.
+          open="$(gh pr list --head "${branch}" --state open --json isCrossRepository,author \
+            --jq '[.[] | select((.isCrossRepository | not) and .author.login == "app/github-actions")] | length')"
+          if [[ "$open" != 0 ]]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          for pr in $(gh pr list --state open --limit 100 --json number,headRefName,isCrossRepository,author \
+            --jq '.[] | select((.isCrossRepository | not) and .author.login == "app/github-actions" and (.headRefName | test("^automation/(release|thunderbird)-"))) | .number'); do
+            gh pr close "$pr" --delete-branch
+          done
+          git ls-remote --heads origin 'automation/release-*' 'automation/thunderbird-*' | while read -r _ ref; do
+            git push origin --delete "${ref#refs/heads/}"
+          done
+      - name: Unit tests
+        if: steps.plan.outputs.version != '' && steps.open.outputs.exists != 'true'
+        run: npm test
+      - name: e2e and the highest cap that passes
+        id: test
+        if: steps.plan.outputs.version != '' && steps.open.outputs.exists != 'true'
+        env:
+          RELEASED: ${{ steps.released.outputs.version }}
+          CHANGED: ${{ steps.released.outputs.changed }}
+        run: node scripts/thunderbird-candidate.mjs test
+      - name: Build
+        if: steps.plan.outputs.version != '' && steps.open.outputs.exists != 'true'
+        run: node scripts/build.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.plan.outputs.version != '' && steps.open.outputs.exists != 'true'
+        with:
+          name: xpi
+          path: |
+            dist/aliasbuddy-${{ steps.plan.outputs.version }}.xpi
+            dist/aliasbuddy-${{ steps.plan.outputs.version }}-atn.xpi
+          if-no-files-found: error
+      - name: Open the candidate PR
+        if: steps.plan.outputs.version != '' && steps.open.outputs.exists != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ steps.open.outputs.branch }}
+          VERSION: ${{ steps.plan.outputs.version }}
+          MAJOR: ${{ steps.test.outputs.major }}
+          RAISE: ${{ steps.test.outputs.raise }}
+          TESTED: ${{ steps.test.outputs.tested }}
+          FAILED: ${{ steps.test.outputs.failed }}
+          RELEASED: ${{ steps.released.outputs.version }}
+          CHANGED: ${{ steps.released.outputs.changed }}
+        run: |
+          set -euo pipefail
+          if [[ "$RAISE" == true ]]; then title="Support Thunderbird ${MAJOR}"; else title="Release ${VERSION}"; fi
+          body="Releases ${VERSION}."
+          if [[ "$RAISE" == true ]]; then body+=" Raises strict_max_version to ${MAJOR}.*."; fi
+          if [[ "$CHANGED" == true ]]; then body+=" Ships the changes merged since v${RELEASED}."; fi
+          body+=" The e2e suite passed against Thunderbird ${TESTED} in run ${GITHUB_RUN_ID}, which holds the tested XPI."
+          if [[ -n "$FAILED" ]]; then body+=" It failed against ${FAILED}, so strict_max_version goes no higher than ${MAJOR}.*."; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git add src/manifest.json package.json updates.json README.md
+          # Empty when a merged PR already set everything: the PR still
+          # carries the tested run to release.yml, which closes it unmerged.
+          git commit --allow-empty -m "$title"
+          git push origin "$BRANCH"
+          # A PR opened with the workflow token starts no workflow on its own.
+          # CI starts first: a PR is only left open once everything before it
+          # worked, otherwise the next run rebuilds the branch.
+          gh workflow run ci.yml --ref "$BRANCH"
+          gh pr create --base main --head "$BRANCH" --title "$title" --body "$body"
